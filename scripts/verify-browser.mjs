@@ -95,7 +95,7 @@ async function runBrowserVerification() {
     console.log('   Saved screenshot: 05_user_registered_subscriptions.png');
 
     // 6. Subscription Purchase / Activation Flow
-    console.log('6. Purchasing / Activating Pass via Passyn API ...');
+    console.log('6. Purchasing / Activating Pass via Zabsyn API ...');
     const passBtn = await page.$('.purchase-pass-btn[data-book-slug="linear-algebra-and-learning-from-data"]');
     if (!passBtn) {
       throw new Error('Purchase pass button not found for book!');

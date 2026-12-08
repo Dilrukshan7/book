@@ -1,7 +1,7 @@
 import type { SessionUser } from '../auth';
 import {
   getUserActiveSubscription,
-  syncSubscriptionWithPassyn,
+  syncSubscriptionWithZabsyn,
   type SubscriptionRecord,
 } from '../subscriptions';
 
@@ -14,7 +14,7 @@ export interface AccessCheckResult {
 export async function checkBookAccess(
   user: SessionUser | null,
   bookSlug: string,
-  syncWithPassyn = true
+  syncWithZabsyn = true
 ): Promise<AccessCheckResult> {
   // 1. Unauthenticated users have no access to restricted content
   if (!user) {
@@ -32,9 +32,9 @@ export async function checkBookAccess(
     return { hasAccess: false, reason: 'NO_SUBSCRIPTION' };
   }
 
-  // 4. Optionally verify real-time state with Passyn Developer API
-  if (syncWithPassyn) {
-    const isValid = await syncSubscriptionWithPassyn(subscription.id);
+  // 4. Optionally verify real-time state with Zabsyn Developer API
+  if (syncWithZabsyn) {
+    const isValid = await syncSubscriptionWithZabsyn(subscription.id);
     if (!isValid) {
       return { hasAccess: false, reason: 'EXPIRED' };
     }

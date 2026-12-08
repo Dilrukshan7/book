@@ -224,7 +224,7 @@ export function runSqliteMigrations(db: DatabaseSync): void {
       name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'SUBSCRIBER', -- 'ADMIN' | 'SUBSCRIBER'
-      passyn_user_id TEXT, -- Synced Passyn User ID
+      zabsyn_user_id TEXT, -- Synced Zabsyn User ID
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -245,12 +245,12 @@ export function runSqliteMigrations(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   `);
 
-  // 3. Subscription Plans (Book Plans linked to Passyn Passes)
+  // 3. Subscription Plans (Book Plans linked to Zabsyn Passes)
   db.exec(`
     CREATE TABLE IF NOT EXISTS book_plans (
       id TEXT PRIMARY KEY,
       book_slug TEXT NOT NULL,
-      passyn_pass_id TEXT UNIQUE NOT NULL,
+      zabsyn_pass_id TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
       description TEXT,
       price REAL NOT NULL,
@@ -262,7 +262,7 @@ export function runSqliteMigrations(db: DatabaseSync): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_book_plans_book_slug ON book_plans(book_slug);
-    CREATE INDEX IF NOT EXISTS idx_book_plans_passyn_pass_id ON book_plans(passyn_pass_id);
+    CREATE INDEX IF NOT EXISTS idx_book_plans_zabsyn_pass_id ON book_plans(zabsyn_pass_id);
     CREATE INDEX IF NOT EXISTS idx_book_plans_is_active ON book_plans(is_active);
   `);
 
@@ -273,7 +273,7 @@ export function runSqliteMigrations(db: DatabaseSync): void {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       book_slug TEXT NOT NULL,
       plan_id TEXT NOT NULL REFERENCES book_plans(id) ON DELETE RESTRICT,
-      passyn_access_id TEXT UNIQUE,
+      zabsyn_access_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'PENDING',
       activated_at TEXT,
       expires_at TEXT,
@@ -284,7 +284,7 @@ export function runSqliteMigrations(db: DatabaseSync): void {
     );
     CREATE INDEX IF NOT EXISTS idx_subscriptions_user_book ON subscriptions(user_id, book_slug);
     CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON subscriptions(status);
-    CREATE INDEX IF NOT EXISTS idx_subscriptions_passyn_access ON subscriptions(passyn_access_id);
+    CREATE INDEX IF NOT EXISTS idx_subscriptions_zabsyn_access ON subscriptions(zabsyn_access_id);
   `);
 
   // 5. Webhook Events table
@@ -390,7 +390,7 @@ export function runSqliteMigrations(db: DatabaseSync): void {
     const now = new Date().toISOString();
     const insertPlan = db.prepare(`
       INSERT INTO book_plans (
-        id, book_slug, passyn_pass_id, name, description,
+        id, book_slug, zabsyn_pass_id, name, description,
         price, currency, duration_hours, pass_type, is_active,
         created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, 'USD', ?, ?, 1, ?, ?)
@@ -398,11 +398,11 @@ export function runSqliteMigrations(db: DatabaseSync): void {
 
     for (const p of defaultPlans) {
       const planId = `plan_${randomBytes(8).toString('hex')}`;
-      const passynPassId = `pass_mock_${randomBytes(6).toString('hex')}`;
+      const zabsynPassId = `pass_mock_${randomBytes(6).toString('hex')}`;
       insertPlan.run(
         planId,
         p.bookSlug,
-        passynPassId,
+        zabsynPassId,
         p.name,
         p.description,
         p.price,

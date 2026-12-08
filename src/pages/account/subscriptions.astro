@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import PoweredByPassyn from '../../components/PoweredByPassyn.astro';
+import PoweredByZabsyn from '../../components/PoweredByZabsyn.astro';
 import { getCurrentUser } from '../../lib/auth';
 import { listUserSubscriptions } from '../../lib/subscriptions';
 import '../../styles/subscriptions.css';
@@ -50,7 +50,7 @@ const pastSubs = allSubs.filter((s) => s.status !== 'ACTIVE' || (s.expires_at &&
         <h2 style="font-family: var(--font-serif); font-size: var(--step-1); font-weight: 600; color: var(--ink); margin: 0;">
           Active Passes ({activeSubs.length})
         </h2>
-        <PoweredByPassyn />
+        <PoweredByZabsyn />
       </div>
 
       {activeSubs.length === 0 ? (
@@ -74,7 +74,7 @@ const pastSubs = allSubs.filter((s) => s.status !== 'ACTIVE' || (s.expires_at &&
           <div class="pass-ledger__rows">
             {activeSubs.map((sub) => {
               const expiresDate = sub.expires_at ? new Date(sub.expires_at).toLocaleString() : 'Never';
-              const bookName = sub.book_slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+              const bookName = sub.book_slug.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
               return (
                 <div class="pass-row plan-card plan-card--featured" id={`sub-${sub.id}`}>
                   <div class="pass-row__main">
@@ -88,9 +88,9 @@ const pastSubs = allSubs.filter((s) => s.status !== 'ACTIVE' || (s.expires_at &&
 
                   <div class="pass-row__desc">
                     <strong style="color: var(--ink);">{sub.plan_name}</strong>
-                    {sub.passyn_access_id && (
+                    {sub.zabsyn_access_id && (
                       <span style="display: block; font-family: var(--face-mono); font-size: 10px; color: var(--ink-muted); margin-top: 2px;">
-                        Ref: #{sub.passyn_access_id.slice(-10)}
+                        Ref: #{sub.zabsyn_access_id.slice(-10)}
                       </span>
                     )}
                   </div>

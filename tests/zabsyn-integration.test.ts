@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { getDb, closeDb } from '../src/lib/db';
-import { PassynClient, PassynError } from '../src/lib/passyn/client';
-import { handlePassynWebhook } from '../src/lib/passyn/webhook';
+import { ZabsynClient, ZabsynError } from '../src/lib/zabsyn/client';
+import { handleZabsynWebhook } from '../src/lib/zabsyn/webhook';
 import { registerUser } from '../src/lib/auth';
 import {
   createPlan,
@@ -17,7 +17,7 @@ import { checkBookAccess } from '../src/lib/access';
 delete process.env.DATABASE_URL;
 process.env.DATABASE_PATH = ':memory:';
 
-describe('Passyn Subscription Management Integration Tests', () => {
+describe('Zabsyn Subscription Management Integration Tests', () => {
   beforeEach(() => {
     // Re-initialize clean in-memory database
     delete process.env.DATABASE_URL;
@@ -49,15 +49,15 @@ describe('Passyn Subscription Management Integration Tests', () => {
     expect(plan.duration_hours).toBe(336);
     expect(plan.pass_type).toBe('CUSTOM');
     expect(plan.is_active).toBe(1);
-    expect(plan.passyn_pass_id).toBeDefined();
+    expect(plan.zabsyn_pass_id).toBeDefined();
 
     const fetched = await getPlanById(plan.id);
     expect(fetched).not.toBeNull();
     expect(fetched?.name).toBe('14-Day Sprint Pass');
   });
 
-  // 2. Subscription initiation & Passyn user provisioning
-  it('2. should initiate subscription and provision Passyn user account', async () => {
+  // 2. Subscription initiation & Zabsyn user provisioning
+  it('2. should initiate subscription and provision Zabsyn user account', async () => {
     const user = await registerUser('Alice Student', 'alice@university.edu', 'SecurePass123!');
     const plan = await createPlan({
       bookSlug: 'introduction-to-linear-algebra',
@@ -76,7 +76,7 @@ describe('Passyn Subscription Management Integration Tests', () => {
     expect(sub.id).toBeDefined();
     expect(sub.user_id).toBe(user.id);
     expect(sub.status).toBe('ACTIVE');
-    expect(sub.passyn_access_id).toBeDefined();
+    expect(sub.zabsyn_access_id).toBeDefined();
     expect(new Date(sub.expires_at!).getTime()).toBeGreaterThan(Date.now());
   });
 
@@ -103,7 +103,7 @@ describe('Passyn Subscription Management Integration Tests', () => {
     expect(active?.book_slug).toBe(plan.book_slug);
 
     const access = await checkBookAccess(
-      { id: user.id, email: user.email, name: user.name, role: user.role, passyn_user_id: null },
+      { id: user.id, email: user.email, name: user.name, role: user.role, zabsyn_user_id: null },
       plan.book_slug,
       false
     );
@@ -140,15 +140,15 @@ describe('Passyn Subscription Management Integration Tests', () => {
   });
 
   // 5. Invalid API credentials handling
-  it('5. should reject requests with missing or invalid Passyn credentials', async () => {
-    const invalidClient = new PassynClient({
+  it('5. should reject requests with missing or invalid Zabsyn credentials', async () => {
+    const invalidClient = new ZabsynClient({
       apiKey: '',
       baseUrl: 'http://localhost:3000/api',
     });
 
     expect(invalidClient.isConfigured).toBe(false);
-    await expect(invalidClient.passes.list()).rejects.toThrow(PassynError);
-    await expect(invalidClient.passes.list()).rejects.toThrow('Passyn API key is missing');
+    await expect(invalidClient.passes.list()).rejects.toThrow(ZabsynError);
+    await expect(invalidClient.passes.list()).rejects.toThrow('Zabsyn API key is missing');
   });
 
   // 6. Invalid webhook signatures & replay attacks
@@ -163,19 +163,19 @@ describe('Passyn Subscription Management Integration Tests', () => {
 
     // A: Wrong secret signature
     const wrongSig = `t=${Math.floor(Date.now() / 1000)},v1=${createHmac('sha256', 'wrong_secret').update(`${Math.floor(Date.now() / 1000)}.${payload}`).digest('hex')}`;
-    const resultWrong = await handlePassynWebhook(payload, wrongSig, secret);
+    const resultWrong = await handleZabsynWebhook(payload, wrongSig, secret);
     expect(resultWrong.status).toBe('invalid_signature');
 
     // B: Replay attack (timestamp older than 300s)
     const oldTimestamp = Math.floor(Date.now() / 1000) - 400; // 400 seconds ago
     const expiredSig = `t=${oldTimestamp},v1=${createHmac('sha256', secret).update(`${oldTimestamp}.${payload}`).digest('hex')}`;
-    const resultExpired = await handlePassynWebhook(payload, expiredSig, secret);
+    const resultExpired = await handleZabsynWebhook(payload, expiredSig, secret);
     expect(resultExpired.status).toBe('invalid_signature');
 
     // C: Valid signature succeeds
     const currentTimestamp = Math.floor(Date.now() / 1000);
     const validSig = `t=${currentTimestamp},v1=${createHmac('sha256', secret).update(`${currentTimestamp}.${payload}`).digest('hex')}`;
-    const resultValid = await handlePassynWebhook(payload, validSig, secret);
+    const resultValid = await handleZabsynWebhook(payload, validSig, secret);
     expect(resultValid.status).toBe('processed');
   });
 
@@ -194,11 +194,11 @@ describe('Passyn Subscription Management Integration Tests', () => {
     const sig = `t=${now},v1=${createHmac('sha256', secret).update(`${now}.${payload}`).digest('hex')}`;
 
     // First delivery
-    const firstDelivery = await handlePassynWebhook(payload, sig, secret);
+    const firstDelivery = await handleZabsynWebhook(payload, sig, secret);
     expect(firstDelivery.status).toBe('processed');
 
     // Duplicate redelivery
-    const duplicateDelivery = await handlePassynWebhook(payload, sig, secret);
+    const duplicateDelivery = await handleZabsynWebhook(payload, sig, secret);
     expect(duplicateDelivery.status).toBe('already_processed');
     expect(duplicateDelivery.message).toContain('previously processed');
   });
@@ -231,7 +231,7 @@ describe('Passyn Subscription Management Integration Tests', () => {
     expect(afterCancel).toBeNull();
 
     const access = await checkBookAccess(
-      { id: user.id, email: user.email, name: user.name, role: user.role, passyn_user_id: null },
+      { id: user.id, email: user.email, name: user.name, role: user.role, zabsyn_user_id: null },
       plan.book_slug,
       false
     );
@@ -263,7 +263,7 @@ describe('Passyn Subscription Management Integration Tests', () => {
     expect(active).toBeNull();
 
     const access = await checkBookAccess(
-      { id: user.id, email: user.email, name: user.name, role: user.role, passyn_user_id: null },
+      { id: user.id, email: user.email, name: user.name, role: user.role, zabsyn_user_id: null },
       plan.book_slug,
       false
     );
@@ -281,7 +281,7 @@ describe('Passyn Subscription Management Integration Tests', () => {
     // Authenticated user without subscription
     const user = await registerUser('Frank Unsubscribed', 'frank@readbooks.dev', 'FrankPass!');
     const noSubAccess = await checkBookAccess(
-      { id: user.id, email: user.email, name: user.name, role: user.role, passyn_user_id: null },
+      { id: user.id, email: user.email, name: user.name, role: user.role, zabsyn_user_id: null },
       'introduction-to-linear-algebra',
       false
     );
@@ -324,8 +324,8 @@ describe('Passyn Subscription Management Integration Tests', () => {
   });
 
   // 12. API failure and recovery scenarios
-  it('12. should handle Passyn API network outages gracefully without crashing', async () => {
-    const client = new PassynClient({
+  it('12. should handle Zabsyn API network outages gracefully without crashing', async () => {
+    const client = new ZabsynClient({
       apiKey: 'pk_test_unreachable_key',
       baseUrl: 'http://127.0.0.1:59999/api', // non-existent port
       timeoutMs: 500,

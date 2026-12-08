@@ -7,7 +7,7 @@ export interface UserRecord {
   name: string;
   password_hash: string;
   role: 'ADMIN' | 'SUBSCRIBER';
-  passyn_user_id: string | null;
+  zabsyn_user_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -17,7 +17,7 @@ export interface SessionUser {
   email: string;
   name: string;
   role: 'ADMIN' | 'SUBSCRIBER';
-  passyn_user_id: string | null;
+  zabsyn_user_id: string | null;
 }
 
 const SESSION_COOKIE_NAME = 'book_session';
@@ -64,7 +64,7 @@ export async function registerUser(
     name: name.trim(),
     password_hash,
     role,
-    passyn_user_id: null,
+    zabsyn_user_id: null,
     created_at: now,
     updated_at: now,
   };
@@ -108,7 +108,7 @@ export async function getUserFromToken(token: string): Promise<SessionUser | nul
   const now = new Date().toISOString();
 
   const user = await db.queryOne<SessionUser>(
-    `SELECT u.id, u.email, u.name, u.role, u.passyn_user_id
+    `SELECT u.id, u.email, u.name, u.role, u.zabsyn_user_id
      FROM sessions s
      JOIN users u ON s.user_id = u.id
      WHERE s.token = ? AND s.expires_at > ?
@@ -148,9 +148,9 @@ export function clearSessionCookie(): string {
   return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
 
-export async function updatePassynUserId(userId: string, passynUserId: string): Promise<void> {
+export async function updateZabsynUserId(userId: string, zabsynUserId: string): Promise<void> {
   const db = getDb();
-  await db.execute(`UPDATE users SET passyn_user_id = ?, updated_at = datetime('now') WHERE id = ?`, [passynUserId, userId]);
+  await db.execute(`UPDATE users SET zabsyn_user_id = ?, updated_at = datetime('now') WHERE id = ?`, [zabsynUserId, userId]);
 }
 
 export async function seedAdminIfMissing(): Promise<void> {

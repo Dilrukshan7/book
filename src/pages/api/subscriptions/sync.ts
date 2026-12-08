@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCurrentUser } from '../../../lib/auth';
-import { syncSubscriptionWithPassyn } from '../../../lib/subscriptions';
+import { syncSubscriptionWithZabsyn } from '../../../lib/subscriptions';
 
 export const prerender = false;
 
@@ -30,7 +30,7 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    const isActive = await syncSubscriptionWithPassyn(subscriptionId);
+    const isActive = await syncSubscriptionWithZabsyn(subscriptionId);
 
     return new Response(
       JSON.stringify({

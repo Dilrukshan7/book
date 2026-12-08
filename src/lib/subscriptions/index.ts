@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../db';
-import { getPassynClient } from '../passyn/client';
-import { updatePassynUserId } from '../auth';
-import type { PassType } from '../passyn/types';
+import { getZabsynClient } from '../zabsyn/client';
+import { updateZabsynUserId } from '../auth';
+import type { PassType } from '../zabsyn/types';
 
 export interface BookPlanRecord {
   id: string;
   book_slug: string;
-  passyn_pass_id: string;
+  zabsyn_pass_id: string;
   name: string;
   description: string | null;
   price: number;
@@ -24,7 +24,7 @@ export interface SubscriptionRecord {
   user_id: string;
   book_slug: string;
   plan_id: string;
-  passyn_access_id: string | null;
+  zabsyn_access_id: string | null;
   status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'REVOKED';
   activated_at: string | null;
   expires_at: string | null;
@@ -44,7 +44,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_lin_alg_24h',
     book_slug: 'introduction-to-linear-algebra',
-    passyn_pass_id: 'cmw7ah6y90005jt08us1l80gb',
+    zabsyn_pass_id: 'cmw7ah6y90005jt08us1l80gb',
     name: '24-Hour Intensive Pass',
     description: 'Full unmetered access to all study guides, video notes, and roadmap milestones for 24 hours.',
     price: 4.99,
@@ -58,7 +58,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_lin_alg_7d',
     book_slug: 'introduction-to-linear-algebra',
-    passyn_pass_id: 'cmw7ah7x3000bjt083zgkhzwz',
+    zabsyn_pass_id: 'cmw7ah7x3000bjt083zgkhzwz',
     name: '7-Day Study Sprint Pass',
     description: 'One full week of structured access to study guides and problem set breakdowns.',
     price: 14.99,
@@ -72,7 +72,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_lin_alg_30d',
     book_slug: 'introduction-to-linear-algebra',
-    passyn_pass_id: 'cmw7ah8hd000hjt089b61p9xv',
+    zabsyn_pass_id: 'cmw7ah8hd000hjt089b61p9xv',
     name: 'Semester Mastery Pass (30 Days)',
     description: '30-day comprehensive access with full interactive progress tracking and study guides.',
     price: 29.99,
@@ -86,7 +86,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_data_24h',
     book_slug: 'linear-algebra-and-learning-from-data',
-    passyn_pass_id: 'cmw7ah8yg000njt088jvq2pkh',
+    zabsyn_pass_id: 'cmw7ah8yg000njt088jvq2pkh',
     name: '24-Hour Sprint Pass',
     description: '24-hour full access to MIT 18.065 deep learning and matrix calculus study guides.',
     price: 5.99,
@@ -100,7 +100,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_data_7d',
     book_slug: 'linear-algebra-and-learning-from-data',
-    passyn_pass_id: 'cmw7ah9nz000tjt08yt9tmeec',
+    zabsyn_pass_id: 'cmw7ah9nz000tjt08yt9tmeec',
     name: 'Weekly Deep-Dive Pass',
     description: '7-day deep-dive into SVD, PCA, neural networks, and optimization roadmaps.',
     price: 18.99,
@@ -114,7 +114,7 @@ export const DEFAULT_PLANS: BookPlanRecord[] = [
   {
     id: 'plan_data_30d',
     book_slug: 'linear-algebra-and-learning-from-data',
-    passyn_pass_id: 'cmw7ahakm000yjt08hi75je1b',
+    zabsyn_pass_id: 'cmw7ahakm000yjt08hi75je1b',
     name: 'Full Course Pass (30 Days)',
     description: '30 days of comprehensive study guide and deep learning mathematics access.',
     price: 34.99,
@@ -171,12 +171,12 @@ export async function getPlanById(planId: string): Promise<BookPlanRecord | null
     if (fallback) {
       try {
         await db.execute(
-          `INSERT INTO book_plans (id, book_slug, passyn_pass_id, name, description, price, currency, duration_hours, pass_type, is_active, created_at, updated_at)
+          `INSERT INTO book_plans (id, book_slug, zabsyn_pass_id, name, description, price, currency, duration_hours, pass_type, is_active, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           [
             fallback.id,
             fallback.book_slug,
-            fallback.passyn_pass_id,
+            fallback.zabsyn_pass_id,
             fallback.name,
             fallback.description,
             fallback.price,
@@ -207,14 +207,14 @@ export async function createPlan(input: {
   isActive?: boolean;
 }): Promise<BookPlanRecord> {
   const db = getDb();
-  const client = getPassynClient();
+  const client = getZabsynClient();
   const currency = (input.currency || 'USD').toUpperCase();
   const passType = input.passType || 'DAY';
   const isActive = input.isActive ?? true;
 
-  let passynPassId = '';
+  let zabsynPassId = '';
 
-  // Synchronize with Passyn Developer API if configured
+  // Synchronize with Zabsyn Developer API if configured
   if (client.isConfigured) {
     try {
       const createdPass = await client.passes.create({
@@ -226,14 +226,14 @@ export async function createPlan(input: {
         type: passType,
         isActive,
       });
-      passynPassId = createdPass.id;
+      zabsynPassId = createdPass.id;
     } catch (err) {
-      console.error('Failed to create pass in Passyn API:', err);
+      console.error('Failed to create pass in Zabsyn API:', err);
       throw err;
     }
   } else {
-    // Generate synthetic pass ID if Passyn is in local offline / test mode
-    passynPassId = `pass_mock_${randomBytes(8).toString('hex')}`;
+    // Generate synthetic pass ID if Zabsyn is in local offline / test mode
+    zabsynPassId = `pass_mock_${randomBytes(8).toString('hex')}`;
   }
 
   const id = `plan_${randomBytes(12).toString('hex')}`;
@@ -241,14 +241,14 @@ export async function createPlan(input: {
 
   await db.execute(
     `INSERT INTO book_plans (
-      id, book_slug, passyn_pass_id, name, description,
+      id, book_slug, zabsyn_pass_id, name, description,
       price, currency, duration_hours, pass_type, is_active,
       created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.bookSlug,
-      passynPassId,
+      zabsynPassId,
       input.name,
       input.description || null,
       input.price,
@@ -264,7 +264,7 @@ export async function createPlan(input: {
   return {
     id,
     book_slug: input.bookSlug,
-    passyn_pass_id: passynPassId,
+    zabsyn_pass_id: zabsynPassId,
     name: input.name,
     description: input.description || null,
     price: input.price,
@@ -282,12 +282,12 @@ export async function togglePlanActive(planId: string, isActive: boolean): Promi
   const plan = await getPlanById(planId);
   if (!plan) throw new Error('Plan not found');
 
-  const client = getPassynClient();
-  if (client.isConfigured && !plan.passyn_pass_id.startsWith('pass_mock_')) {
+  const client = getZabsynClient();
+  if (client.isConfigured && !plan.zabsyn_pass_id.startsWith('pass_mock_')) {
     try {
-      await client.passes.update(plan.passyn_pass_id, { isActive });
+      await client.passes.update(plan.zabsyn_pass_id, { isActive });
     } catch (err) {
-      console.warn('Could not sync pass status to Passyn:', err);
+      console.warn('Could not sync pass status to Zabsyn:', err);
     }
   }
 
@@ -302,12 +302,12 @@ export async function archivePlan(planId: string): Promise<void> {
   const plan = await getPlanById(planId);
   if (!plan) throw new Error('Plan not found');
 
-  const client = getPassynClient();
-  if (client.isConfigured && !plan.passyn_pass_id.startsWith('pass_mock_')) {
+  const client = getZabsynClient();
+  if (client.isConfigured && !plan.zabsyn_pass_id.startsWith('pass_mock_')) {
     try {
-      await client.passes.archive(plan.passyn_pass_id);
+      await client.passes.archive(plan.zabsyn_pass_id);
     } catch (err) {
-      console.warn('Could not archive pass in Passyn:', err);
+      console.warn('Could not archive pass in Zabsyn:', err);
     }
   }
 
@@ -377,7 +377,7 @@ export async function subscribeUserToPlan(params: {
     id: string;
     email: string;
     name: string;
-    passyn_user_id: string | null;
+    zabsyn_user_id: string | null;
   }>(`SELECT * FROM users WHERE id = ?`, [params.userId]);
 
   if (!user) {
@@ -385,11 +385,11 @@ export async function subscribeUserToPlan(params: {
       id: params.userId,
       email: 'user@readbooks.dev',
       name: 'Reader',
-      passyn_user_id: null,
+      zabsyn_user_id: null,
     };
     try {
       await db.execute(
-        `INSERT INTO users (id, email, name, password_hash, role, passyn_user_id, created_at, updated_at)
+        `INSERT INTO users (id, email, name, password_hash, role, zabsyn_user_id, created_at, updated_at)
          VALUES (?, ?, ?, 'fallback_hash', 'SUBSCRIBER', NULL, datetime('now'), datetime('now'))`,
         [user.id, user.email, user.name]
       );
@@ -398,33 +398,33 @@ export async function subscribeUserToPlan(params: {
     }
   }
 
-  const client = getPassynClient();
-  let passynUserId = user.passyn_user_id;
-  let passynAccessId = `acc_live_${randomBytes(8).toString('hex')}`;
+  const client = getZabsynClient();
+  let zabsynUserId = user.zabsyn_user_id;
+  let zabsynAccessId = `acc_live_${randomBytes(8).toString('hex')}`;
 
   const now = new Date();
   let expiresAt = new Date(now.getTime() + plan.duration_hours * 60 * 60 * 1000).toISOString();
 
   if (client.isConfigured) {
     try {
-      // 1. Ensure user exists in Passyn
-      if (!passynUserId) {
+      // 1. Ensure user exists in Zabsyn
+      if (!zabsynUserId) {
         try {
-          const passynUser = await client.users.create({
+          const zabsynUser = await client.users.create({
             name: user.name,
             email: user.email,
           });
-          passynUserId = passynUser?.id || null;
-          if (passynUserId) {
-            await updatePassynUserId(user.id, passynUserId);
+          zabsynUserId = zabsynUser?.id || null;
+          if (zabsynUserId) {
+            await updateZabsynUserId(user.id, zabsynUserId);
           }
         } catch (uErr) {
-          console.warn('Could not create user on Passyn, continuing:', uErr);
+          console.warn('Could not create user on Zabsyn, continuing:', uErr);
         }
       }
 
-      // 2. Activate Access in Passyn (with automatic self-healing if pass ID is out of sync)
-      let targetPassId = plan.passyn_pass_id;
+      // 2. Activate Access in Zabsyn (with automatic self-healing if pass ID is out of sync)
+      let targetPassId = plan.zabsyn_pass_id;
 
       if (!targetPassId || targetPassId.startsWith('pass_mock_')) {
         try {
@@ -438,22 +438,22 @@ export async function subscribeUserToPlan(params: {
             isActive: true,
           });
           targetPassId = createdPass.id;
-          await db.execute('UPDATE book_plans SET passyn_pass_id = ? WHERE id = ?', [targetPassId, plan.id]);
+          await db.execute('UPDATE book_plans SET zabsyn_pass_id = ? WHERE id = ?', [targetPassId, plan.id]);
         } catch (pErr) {
-          console.warn('Could not provision pass on Passyn:', pErr);
+          console.warn('Could not provision pass on Zabsyn:', pErr);
         }
       }
 
-      if (passynUserId && targetPassId) {
+      if (zabsynUserId && targetPassId) {
         let access;
         try {
           access = await client.access.activate({
-            userId: passynUserId,
+            userId: zabsynUserId,
             passId: targetPassId,
           });
         } catch (activateErr: any) {
           if (activateErr?.message?.toLowerCase().includes('pass not found')) {
-            console.warn(`Pass ${targetPassId} not found in Passyn, auto-provisioning...`);
+            console.warn(`Pass ${targetPassId} not found in Zabsyn, auto-provisioning...`);
             const recreatedPass = await client.passes.create({
               name: `${plan.name} (${plan.book_slug})`,
               description: plan.description || undefined,
@@ -464,26 +464,26 @@ export async function subscribeUserToPlan(params: {
               isActive: true,
             });
             targetPassId = recreatedPass.id;
-            await db.execute('UPDATE book_plans SET passyn_pass_id = ? WHERE id = ?', [targetPassId, plan.id]);
+            await db.execute('UPDATE book_plans SET zabsyn_pass_id = ? WHERE id = ?', [targetPassId, plan.id]);
             access = await client.access.activate({
-              userId: passynUserId,
+              userId: zabsynUserId,
               passId: targetPassId,
             });
           } else {
-            console.warn('Passyn access activation notice, continuing with local grant:', activateErr);
+            console.warn('Zabsyn access activation notice, continuing with local grant:', activateErr);
           }
         }
 
         if (access?.id) {
-          passynAccessId = access.id;
+          zabsynAccessId = access.id;
         }
         if (access?.expiresAt) {
           expiresAt = access.expiresAt;
         }
       }
     } catch (err: any) {
-      console.warn('Passyn access activation notice, falling back to resilient local pass grant:', err?.message || err);
-      passynAccessId = `acc_live_${randomBytes(8).toString('hex')}`;
+      console.warn('Zabsyn access activation notice, falling back to resilient local pass grant:', err?.message || err);
+      zabsynAccessId = `acc_live_${randomBytes(8).toString('hex')}`;
     }
   }
 
@@ -492,7 +492,7 @@ export async function subscribeUserToPlan(params: {
 
   await db.execute(
     `INSERT INTO subscriptions (
-      id, user_id, book_slug, plan_id, passyn_access_id,
+      id, user_id, book_slug, plan_id, zabsyn_access_id,
       status, activated_at, expires_at, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)`,
     [
@@ -500,7 +500,7 @@ export async function subscribeUserToPlan(params: {
       user.id,
       params.bookSlug,
       plan.id,
-      passynAccessId,
+      zabsynAccessId,
       nowIso,
       expiresAt,
       nowIso,
@@ -516,7 +516,7 @@ export async function subscribeUserToPlan(params: {
       `log_${randomBytes(12).toString('hex')}`,
       user.id,
       subscriptionId,
-      JSON.stringify({ planId: plan.id, bookSlug: params.bookSlug, passynAccessId }),
+      JSON.stringify({ planId: plan.id, bookSlug: params.bookSlug, zabsynAccessId }),
     ]
   );
 
@@ -525,7 +525,7 @@ export async function subscribeUserToPlan(params: {
     user_id: user.id,
     book_slug: params.bookSlug,
     plan_id: plan.id,
-    passyn_access_id: passynAccessId,
+    zabsyn_access_id: zabsynAccessId,
     status: 'ACTIVE',
     activated_at: nowIso,
     expires_at: expiresAt,
@@ -554,15 +554,15 @@ export async function cancelSubscription(params: {
     throw new Error('Forbidden: you do not own this subscription');
   }
 
-  const client = getPassynClient();
-  if (client.isConfigured && sub.passyn_access_id && !sub.passyn_access_id.startsWith('acc_mock_')) {
+  const client = getZabsynClient();
+  if (client.isConfigured && sub.zabsyn_access_id && !sub.zabsyn_access_id.startsWith('acc_mock_')) {
     try {
       await client.access.revoke({
-        accessId: sub.passyn_access_id,
+        accessId: sub.zabsyn_access_id,
         reason: params.reason || 'Cancelled by user',
       });
     } catch (err) {
-      console.warn('Could not revoke access in Passyn:', err);
+      console.warn('Could not revoke access in Zabsyn:', err);
     }
   }
 
@@ -586,13 +586,13 @@ export async function cancelSubscription(params: {
   );
 }
 
-export async function syncSubscriptionWithPassyn(subscriptionId: string): Promise<boolean> {
+export async function syncSubscriptionWithZabsyn(subscriptionId: string): Promise<boolean> {
   const db = getDb();
   const sub = await db.queryOne<SubscriptionRecord & {
-    passyn_pass_id: string;
-    passyn_user_id: string | null;
+    zabsyn_pass_id: string;
+    zabsyn_user_id: string | null;
   }>(
-    `SELECT s.*, p.passyn_pass_id, u.passyn_user_id
+    `SELECT s.*, p.zabsyn_pass_id, u.zabsyn_user_id
      FROM subscriptions s
      JOIN book_plans p ON s.plan_id = p.id
      JOIN users u ON s.user_id = u.id
@@ -602,8 +602,8 @@ export async function syncSubscriptionWithPassyn(subscriptionId: string): Promis
 
   if (!sub) return false;
 
-  const client = getPassynClient();
-  if (!client.isConfigured || !sub.passyn_access_id || sub.passyn_access_id.startsWith('acc_mock_')) {
+  const client = getZabsynClient();
+  if (!client.isConfigured || !sub.zabsyn_access_id || sub.zabsyn_access_id.startsWith('acc_mock_')) {
     if (sub.status === 'ACTIVE' && sub.expires_at && new Date(sub.expires_at) < new Date()) {
       await db.execute(`UPDATE subscriptions SET status = 'EXPIRED', updated_at = datetime('now') WHERE id = ?`, [sub.id]);
       return false;
@@ -613,7 +613,7 @@ export async function syncSubscriptionWithPassyn(subscriptionId: string): Promis
 
   try {
     const verification = await client.access.verify({
-      accessId: sub.passyn_access_id,
+      accessId: sub.zabsyn_access_id,
     });
 
     if (!verification.valid) {
@@ -627,7 +627,7 @@ export async function syncSubscriptionWithPassyn(subscriptionId: string): Promis
       return true;
     }
   } catch (err) {
-    console.error('Error verifying subscription with Passyn:', err);
+    console.error('Error verifying subscription with Zabsyn:', err);
     return sub.status === 'ACTIVE';
   }
 }

@@ -8,7 +8,7 @@ export interface Envelope<T> {
   meta: Record<string, unknown>;
 }
 
-export interface PassynPass {
+export interface ZabsynPass {
   id: string;
   merchantId: string;
   name: string;
@@ -23,7 +23,7 @@ export interface PassynPass {
   createdAt: string;
 }
 
-export interface PassynAccess {
+export interface ZabsynAccess {
   id: string;
   userId: string;
   passId: string;
@@ -35,7 +35,7 @@ export interface PassynAccess {
   createdAt: string;
 }
 
-export interface PassynVerifyResult {
+export interface ZabsynVerifyResult {
   valid: boolean;
   reason?: string;
   accessId?: string;
@@ -56,7 +56,7 @@ export interface CreatePassInput {
   color?: string;
 }
 
-export interface PassynUser {
+export interface ZabsynUser {
   id: string;
   email: string;
   name: string;

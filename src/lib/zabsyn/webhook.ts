@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../db';
-import { PassynClient } from './client';
+import { ZabsynClient } from './client';
 import type { WebhookEventPayload } from './types';
 
 export interface ProcessWebhookResult {
@@ -10,7 +10,7 @@ export interface ProcessWebhookResult {
   message?: string;
 }
 
-export async function handlePassynWebhook(
+export async function handleZabsynWebhook(
   rawBody: string,
   signatureHeader: string | null | undefined,
   webhookSecret: string
@@ -18,11 +18,11 @@ export async function handlePassynWebhook(
   const db = getDb();
 
   // 1. Verify signature
-  const isValid = PassynClient.verifyWebhookSignature(rawBody, signatureHeader, webhookSecret);
+  const isValid = ZabsynClient.verifyWebhookSignature(rawBody, signatureHeader, webhookSecret);
   if (!isValid) {
     return {
       status: 'invalid_signature',
-      message: 'Passyn-Signature verification failed or signature expired (>5min drift)',
+      message: 'Zabsyn-Signature verification failed or signature expired (>5min drift)',
     };
   }
 
@@ -66,7 +66,7 @@ export async function handlePassynWebhook(
         const { accessId, expiresAt, userId, passId } = payload.data;
         if (accessId) {
           const sub = await db.queryOne<{ id: string }>(
-            `SELECT id FROM subscriptions WHERE passyn_access_id = ?`,
+            `SELECT id FROM subscriptions WHERE zabsyn_access_id = ?`,
             [accessId]
           );
           if (sub) {
@@ -81,11 +81,11 @@ export async function handlePassynWebhook(
             );
           } else if (userId && passId) {
             const user = await db.queryOne<{ id: string }>(
-              `SELECT id FROM users WHERE passyn_user_id = ?`,
+              `SELECT id FROM users WHERE zabsyn_user_id = ?`,
               [userId]
             );
             const plan = await db.queryOne<{ id: string; book_slug: string; duration_hours: number }>(
-              `SELECT id, book_slug, duration_hours FROM book_plans WHERE passyn_pass_id = ?`,
+              `SELECT id, book_slug, duration_hours FROM book_plans WHERE zabsyn_pass_id = ?`,
               [passId]
             );
 
@@ -94,7 +94,7 @@ export async function handlePassynWebhook(
               const calcExpires = expiresAt || new Date(Date.now() + plan.duration_hours * 3600000).toISOString();
               await db.execute(
                 `INSERT INTO subscriptions (
-                  id, user_id, book_slug, plan_id, passyn_access_id,
+                  id, user_id, book_slug, plan_id, zabsyn_access_id,
                   status, activated_at, expires_at, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)`,
                 [newSubId, user.id, plan.book_slug, plan.id, accessId, nowIso, calcExpires, nowIso, nowIso]
@@ -111,7 +111,7 @@ export async function handlePassynWebhook(
           await db.execute(
             `UPDATE subscriptions
              SET status = 'EXPIRED', updated_at = ?
-             WHERE passyn_access_id = ?`,
+             WHERE zabsyn_access_id = ?`,
             [nowIso, accessId]
           );
         }
@@ -124,8 +124,8 @@ export async function handlePassynWebhook(
           await db.execute(
             `UPDATE subscriptions
              SET status = 'REVOKED', revoked_at = ?, revoke_reason = ?, updated_at = ?
-             WHERE passyn_access_id = ?`,
-            [nowIso, reason || 'Revoked via Passyn webhook', nowIso, accessId]
+             WHERE zabsyn_access_id = ?`,
+            [nowIso, reason || 'Revoked via Zabsyn webhook', nowIso, accessId]
           );
         }
         break;

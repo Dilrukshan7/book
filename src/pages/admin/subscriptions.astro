@@ -25,7 +25,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
 }>;
 ---
 
-<BaseLayout title="Admin Subscription Management · ReadBooks" description="Manage Passyn subscription plans, subscribers, and webhooks">
+<BaseLayout title="Admin Subscription Management · ReadBooks" description="Manage Zabsyn subscription plans, subscribers, and webhooks">
   <div class="u-page sub-container" style="max-width: 1100px;">
     <div class="sub-header" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-4);">
       <div>
@@ -36,7 +36,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
         </nav>
         <h1 class="sub-header__title">Subscription Management</h1>
         <p class="sub-header__desc">
-          Configure book access plans, monitor subscribers, and inspect Passyn webhook deliveries.
+          Configure book access plans, monitor subscribers, and inspect Zabsyn webhook deliveries.
         </p>
       </div>
       <div>
@@ -60,7 +60,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
       <!-- Create Plan Modal/Form -->
       <div id="new-plan-panel" style="display: none; background: var(--paper-raised); border: 1px solid var(--rule-strong); border-radius: 4px; padding: var(--space-6); margin-bottom: var(--space-6);">
         <h3 style="font-family: var(--font-serif); font-size: var(--step-0); font-weight: 600; margin-bottom: var(--space-4);">
-          Configure New Book Pass (Passyn Sync)
+          Configure New Book Pass (Zabsyn Sync)
         </h3>
         <form id="create-plan-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4);">
           <div class="form-group">
@@ -107,7 +107,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
               Cancel
             </button>
             <button type="submit" id="submit-new-plan" class="btn-sub" style="width: auto;">
-              Save & Create in Passyn
+              Save & Create in Zabsyn
             </button>
           </div>
         </form>
@@ -121,7 +121,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
               <th>Plan Name</th>
               <th>Price</th>
               <th>Duration</th>
-              <th>Passyn Pass ID</th>
+              <th>Zabsyn Pass ID</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -133,7 +133,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
                 <td>{p.name}</td>
                 <td>${p.price.toFixed(2)} {p.currency}</td>
                 <td>{p.duration_hours} hrs ({Math.round(p.duration_hours / 24)} days)</td>
-                <td style="font-family: var(--font-mono); font-size: 11px;">{p.passyn_pass_id}</td>
+                <td style="font-family: var(--font-mono); font-size: 11px;">{p.zabsyn_pass_id}</td>
                 <td>
                   <span class={`badge ${p.is_active ? 'badge--active' : 'badge--expired'}`}>
                     {p.is_active ? 'ACTIVE' : 'INACTIVE'}
@@ -180,7 +180,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
               <th>Book</th>
               <th>Plan</th>
               <th>Status</th>
-              <th>Passyn Access ID</th>
+              <th>Zabsyn Access ID</th>
               <th>Activated</th>
               <th>Expires</th>
               <th>Action</th>
@@ -208,7 +208,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
                     </span>
                   </td>
                   <td style="font-family: var(--font-mono); font-size: 11px;">
-                    {s.passyn_access_id || '—'}
+                    {s.zabsyn_access_id || '—'}
                   </td>
                   <td>{s.activated_at ? new Date(s.activated_at).toLocaleDateString() : '—'}</td>
                   <td>{s.expires_at ? new Date(s.expires_at).toLocaleDateString() : '—'}</td>
@@ -235,7 +235,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
     <!-- Section 3: Webhook Event Log -->
     <section>
       <h2 style="font-family: var(--font-serif); font-size: var(--step-1); font-weight: 600; color: var(--ink); margin-bottom: var(--space-4); border-bottom: 1px solid var(--rule-strong); padding-bottom: var(--space-2);">
-        Passyn Webhook Deliveries & Audit Logs ({webhookEvents.length})
+        Zabsyn Webhook Deliveries & Audit Logs ({webhookEvents.length})
       </h2>
       <div class="table-wrap">
         <table class="admin-table">
@@ -252,7 +252,7 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
             {webhookEvents.length === 0 ? (
               <tr>
                 <td colspan="5" style="text-align: center; color: var(--ink-3); padding: var(--space-6);">
-                  No webhook events received yet. Webhooks endpoint is listening at <code>/api/webhooks/passyn</code>.
+                  No webhook events received yet. Webhooks endpoint is listening at <code>/api/webhooks/zabsyn</code>.
                 </td>
               </tr>
             ) : (
@@ -317,12 +317,12 @@ const webhookEvents = (await db.query(`SELECT * FROM webhook_events ORDER BY pro
         } else {
           alert(data.error?.message || 'Failed to create plan');
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Save & Create in Passyn';
+          submitBtn.textContent = 'Save & Create in Zabsyn';
         }
       } catch {
         alert('Network error');
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Save & Create in Passyn';
+        submitBtn.textContent = 'Save & Create in Zabsyn';
       }
     });
 

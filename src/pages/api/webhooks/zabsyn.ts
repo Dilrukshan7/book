@@ -1,25 +1,26 @@
 import type { APIRoute } from 'astro';
-import { handlePassynWebhook } from '../../../lib/passyn/webhook';
+import { handleZabsynWebhook } from '../../../lib/zabsyn/webhook';
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request }) => {
-  const webhookSecret = process.env.PASSYN_WEBHOOK_SECRET;
+  const webhookSecret = process.env.ZABSYN_WEBHOOK_SECRET || process.env.PASSYN_WEBHOOK_SECRET;
 
   if (!webhookSecret) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: { code: 'not_configured', message: 'PASSYN_WEBHOOK_SECRET is not configured on server' },
+        error: { code: 'not_configured', message: 'ZABSYN_WEBHOOK_SECRET is not configured on server' },
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }
 
-  const signatureHeader = request.headers.get('passyn-signature');
+  const signatureHeader =
+    request.headers.get('zabsyn-signature') || request.headers.get('passyn-signature');
   const rawBody = await request.text();
 
-  const result = await handlePassynWebhook(rawBody, signatureHeader, webhookSecret);
+  const result = await handleZabsynWebhook(rawBody, signatureHeader, webhookSecret);
 
   if (result.status === 'invalid_signature') {
     return new Response(

@@ -12,7 +12,7 @@ import {
 import { getCurrentUser } from '../../../lib/auth';
 import { checkBookAccess } from '../../../lib/access';
 import { listPlansForBook, seedDefaultPlansIfMissing } from '../../../lib/subscriptions';
-import PoweredByPassyn from '../../../components/PoweredByPassyn.astro';
+import PoweredByZabsyn from '../../../components/PoweredByZabsyn.astro';
 import { SITE } from '../../../site.config';
 import '../../../styles/guide.css';
 import '../../../styles/subscriptions.css';
@@ -256,7 +256,7 @@ const jsonLd = {
                   <span>Passes run for their full time window with no automatic renewals.</span>
                 )}
               </div>
-              <PoweredByPassyn />
+              <PoweredByZabsyn />
             </div>
           </div>
         )

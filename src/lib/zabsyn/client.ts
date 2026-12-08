@@ -2,13 +2,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   CreatePassInput,
   Envelope,
-  PassynAccess,
-  PassynPass,
-  PassynUser,
-  PassynVerifyResult,
+  ZabsynAccess,
+  ZabsynPass,
+  ZabsynUser,
+  ZabsynVerifyResult,
 } from './types';
 
-export class PassynError extends Error {
+export class ZabsynError extends Error {
   constructor(
     public code: string,
     message: string,
@@ -16,32 +16,41 @@ export class PassynError extends Error {
     public details?: unknown
   ) {
     super(message);
-    this.name = 'PassynError';
+    this.name = 'ZabsynError';
   }
 }
 
-export interface PassynClientOptions {
+export interface ZabsynClientOptions {
   baseUrl?: string;
   apiKey?: string;
   timeoutMs?: number;
 }
 
 function normalizeBaseUrl(raw?: string): string {
-  let url = (raw || process.env.PASSYN_API_URL || process.env.PASSYN_BASE_URL || 'https://sub.blansyn.com/api').trim().replace(/\/+$/, '');
+  let url = (
+    raw ||
+    process.env.ZABSYN_API_URL ||
+    process.env.ZABSYN_BASE_URL ||
+    process.env.PASSYN_API_URL ||
+    process.env.PASSYN_BASE_URL ||
+    'https://sub.blansyn.com/api'
+  )
+    .trim()
+    .replace(/\/+$/, '');
   if (url.endsWith('/api/v1')) return url.slice(0, -3);
   if (url.endsWith('/v1')) return url.replace(/\/v1$/, '/api');
   if (url.endsWith('/api')) return url;
   return `${url}/api`;
 }
 
-export class PassynClient {
+export class ZabsynClient {
   private baseUrl: string;
   private apiKey: string;
   private timeoutMs: number;
 
-  constructor(options: PassynClientOptions = {}) {
+  constructor(options: ZabsynClientOptions = {}) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
-    this.apiKey = options.apiKey || process.env.PASSYN_API_KEY || '';
+    this.apiKey = options.apiKey || process.env.ZABSYN_API_KEY || process.env.PASSYN_API_KEY || '';
     this.timeoutMs = options.timeoutMs ?? 15_000;
   }
 
@@ -55,9 +64,9 @@ export class PassynClient {
     body?: unknown
   ): Promise<Envelope<T>> {
     if (!this.apiKey) {
-      throw new PassynError(
+      throw new ZabsynError(
         'unauthorized',
-        'Passyn API key is missing. Set PASSYN_API_KEY in environment.',
+        'Zabsyn API key is missing. Set ZABSYN_API_KEY in environment.',
         401
       );
     }
@@ -71,7 +80,7 @@ export class PassynClient {
         method,
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
-          'User-Agent': 'BookPlatform/1.0.0 (Passyn-Integration)',
+          'User-Agent': 'BookPlatform/1.0.0 (Zabsyn-Integration)',
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -79,7 +88,7 @@ export class PassynClient {
       });
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      throw new PassynError('network_error', `Passyn API request failed: ${errorMsg}`, 503);
+      throw new ZabsynError('network_error', `Zabsyn API request failed: ${errorMsg}`, 503);
     } finally {
       clearTimeout(timer);
     }
@@ -88,15 +97,15 @@ export class PassynClient {
     try {
       json = (await response.json()) as Envelope<T>;
     } catch {
-      throw new PassynError(
+      throw new ZabsynError(
         'invalid_response',
-        `Passyn returned non-JSON response with HTTP ${response.status}`,
+        `Zabsyn returned non-JSON response with HTTP ${response.status}`,
         response.status
       );
     }
 
     if (!json.success) {
-      throw new PassynError(
+      throw new ZabsynError(
         json.error?.code ?? 'unknown_error',
         json.error?.message ?? `Request failed with status ${response.status}`,
         response.status,
@@ -109,28 +118,28 @@ export class PassynClient {
 
   // ── passes ────────────────────────────────────────────────────────
   passes = {
-    create: async (input: CreatePassInput): Promise<PassynPass> =>
-      (await this.request<PassynPass>('POST', '/v1/passes', input)).data,
+    create: async (input: CreatePassInput): Promise<ZabsynPass> =>
+      (await this.request<ZabsynPass>('POST', '/v1/passes', input)).data,
 
     list: async (
       query: { type?: string; active?: boolean; merchantId?: string; limit?: number; offset?: number } = {}
-    ): Promise<{ passes: PassynPass[]; total: number }> => {
+    ): Promise<{ passes: ZabsynPass[]; total: number }> => {
       const params = new URLSearchParams();
       Object.entries(query).forEach(([key, value]) => {
         if (value !== undefined) params.set(key, String(value));
       });
-      const result = await this.request<PassynPass[]>(
+      const result = await this.request<ZabsynPass[]>(
         'GET',
         `/v1/passes${params.size ? `?${params}` : ''}`
       );
       return { passes: result.data, total: Number(result.meta.total ?? result.data.length) };
     },
 
-    get: async (id: string): Promise<PassynPass> =>
-      (await this.request<PassynPass>('GET', `/v1/passes/${id}`)).data,
+    get: async (id: string): Promise<ZabsynPass> =>
+      (await this.request<ZabsynPass>('GET', `/v1/passes/${id}`)).data,
 
-    update: async (id: string, input: Partial<CreatePassInput>): Promise<PassynPass> =>
-      (await this.request<PassynPass>('PATCH', `/v1/passes/${id}`, input)).data,
+    update: async (id: string, input: Partial<CreatePassInput>): Promise<ZabsynPass> =>
+      (await this.request<ZabsynPass>('PATCH', `/v1/passes/${id}`, input)).data,
 
     archive: async (id: string): Promise<{ id: string; archived: boolean }> =>
       (await this.request<{ id: string; archived: boolean }>('DELETE', `/v1/passes/${id}`)).data,
@@ -140,33 +149,33 @@ export class PassynClient {
   access = {
     activate: async (
       input: { accessId: string } | { userId: string; passId: string }
-    ): Promise<PassynAccess> =>
-      (await this.request<PassynAccess>('POST', '/v1/access/activate', input)).data,
+    ): Promise<ZabsynAccess> =>
+      (await this.request<ZabsynAccess>('POST', '/v1/access/activate', input)).data,
 
     verify: async (input: {
       accessId?: string;
       userId?: string;
       passId?: string;
       consume?: boolean;
-    }): Promise<PassynVerifyResult> => {
+    }): Promise<ZabsynVerifyResult> => {
       const params = new URLSearchParams();
       Object.entries(input).forEach(([key, value]) => {
         if (value !== undefined) params.set(key, String(value));
       });
-      return (await this.request<PassynVerifyResult>('GET', `/v1/access/verify?${params}`)).data;
+      return (await this.request<ZabsynVerifyResult>('GET', `/v1/access/verify?${params}`)).data;
     },
 
-    revoke: async (input: { accessId: string; reason?: string }): Promise<PassynAccess> =>
-      (await this.request<PassynAccess>('POST', '/v1/access/revoke', input)).data,
+    revoke: async (input: { accessId: string; reason?: string }): Promise<ZabsynAccess> =>
+      (await this.request<ZabsynAccess>('POST', '/v1/access/revoke', input)).data,
 
     history: async (
       userId: string,
       query: { limit?: number; offset?: number } = {}
-    ): Promise<PassynAccess[]> => {
+    ): Promise<ZabsynAccess[]> => {
       const params = new URLSearchParams({ userId });
       if (query.limit) params.set('limit', String(query.limit));
       if (query.offset) params.set('offset', String(query.offset));
-      return (await this.request<PassynAccess[]>('GET', `/v1/access/history?${params}`)).data;
+      return (await this.request<ZabsynAccess[]>('GET', `/v1/access/history?${params}`)).data;
     },
   };
 
@@ -175,8 +184,8 @@ export class PassynClient {
     create: async (input: {
       name: string;
       email: string;
-    }): Promise<PassynUser> =>
-      (await this.request<PassynUser>('POST', '/v1/users', input)).data,
+    }): Promise<ZabsynUser> =>
+      (await this.request<ZabsynUser>('POST', '/v1/users', input)).data,
 
     me: async (): Promise<{
       keyId: string;
@@ -198,7 +207,7 @@ export class PassynClient {
   };
 
   /**
-   * Verify a `Passyn-Signature` header (`t=…,v1=…`) against the raw request
+   * Verify a `Zabsyn-Signature` header (`t=…,v1=…`) against the raw request
    * body using the webhook signing secret.
    */
   static verifyWebhookSignature(
@@ -233,10 +242,10 @@ export class PassynClient {
 }
 
 // Singleton helper
-let defaultClient: PassynClient | null = null;
-export function getPassynClient(): PassynClient {
+let defaultClient: ZabsynClient | null = null;
+export function getZabsynClient(): ZabsynClient {
   if (!defaultClient) {
-    defaultClient = new PassynClient();
+    defaultClient = new ZabsynClient();
   }
   return defaultClient;
 }
